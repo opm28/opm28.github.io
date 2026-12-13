@@ -60,7 +60,7 @@ a.home{color:var(--gr2);font-weight:700;font-size:12px;text-decoration:none}
 var CLIENT_ID="453283090347-8j27taersedah33f96vq6h4guarmp8tu.apps.googleusercontent.com";
 var SCOPES="openid email profile https://www.googleapis.com/auth/postmaster.domain https://www.googleapis.com/auth/postmaster.traffic.readonly";
 var API="https://gmailpostmastertools.googleapis.com/v2";
-var TOKEN=null,EXP=0,DATA=[],ALERTS=[],LASTKEYS={},AUTO=null,ALERTON=false,tc=null,WHO="",SCOPES GOT="";
+var TOKEN=null,EXP=0,DATA=[],ALERTS=[],LASTKEYS={},AUTO=null,ALERTON=false,tc=null,WHO="",SCOPEGOT="";
 function $(i){return document.getElementById(i);}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
 function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("on");},4000);}
@@ -68,7 +68,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
 function pct(v){return v==null?"—":(v*100).toFixed(v<0.01?2:0)+"%";}
 function showDiag(html){var d=$("diag");d.innerHTML=html;d.style.display="block";}
 function inspect(){return fetch("https://www.googleapis.com/oauth2/v3/tokeninfo?access_token="+encodeURIComponent(TOKEN)).then(function(r){return r.json();}).then(function(ti){
- SCOPES GOT=ti.scope||"";
+ SCOPEGOT=ti.scope||"";
  return fetch("https://www.googleapis.com/oauth2/v3/userinfo",{headers:{"Authorization":"Bearer "+TOKEN}}).then(function(r){return r.json();}).then(function(u){WHO=u.email||ti.email||"?";$("who").textContent=WHO;ls("pmw_who",WHO);return ti;});
 }).catch(function(){return null;});}
 function signIn(){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:function(r){if(r.error){toast("⚠ "+r.error);return;}TOKEN=r.access_token;EXP=Date.now()+(r.expires_in*1000)-60000;ls("pmw_tok",TOKEN);ls("pmw_exp",String(EXP));$("authB").textContent="✅ Connecté";
@@ -78,7 +78,7 @@ function signOut(){if(TOKEN&&google.accounts.oauth2)google.accounts.oauth2.revok
  TOKEN=null;WHO="";ls("pmw_tok","");ls("pmw_exp","0");$("who").textContent="non connecté";$("authB").textContent="🔐 Sign in with Google";DATA=[];render();$("empty").style.display="block";$("diag").style.display="none";}
 function api(p,opt){opt=opt||{};opt.headers=Object.assign({"Authorization":"Bearer "+TOKEN},opt.headers||{});
  return fetch(API+p,opt).then(function(r){if(r.status===401){TOKEN=null;throw new Error("session expirée — sign in");}
-  if(r.status===403)return r.text().then(function(t){throw new Error("403 PERMISSION_DENIED — compte \""+WHO+"\" wla scopes naqsin. Scopes: "+SCOPES GOT);});
+  if(r.status===403)return r.text().then(function(t){throw new Error("403 PERMISSION_DENIED — compte \""+WHO+"\" wla scopes naqsin. Scopes: "+SCOPEGOT);});
   if(!r.ok)return r.text().then(function(t){throw new Error("API "+r.status+" "+t.slice(0,120));});return r.json();});}
 function mdefs(){return [{name:"spam",baseMetric:{standardMetric:"SPAM_RATE"}},{name:"spf",baseMetric:{standardMetric:"AUTH_SUCCESS_RATE"},filter:'auth_type = "spf"'},{name:"dkim",baseMetric:{standardMetric:"AUTH_SUCCESS_RATE"},filter:'auth_type = "dkim"'},{name:"dmarc",baseMetric:{standardMetric:"AUTH_SUCCESS_RATE"},filter:'auth_type = "dmarc"'},{name:"tls",baseMetric:{standardMetric:"TLS_ENCRYPTION_RATE"},filter:'traffic_direction = "inbound"'}];}
 function tq(){var d=new Date(),s=new Date(Date.now()-30*864e5);function o(x){return{year:x.getFullYear(),month:x.getMonth()+1,day:x.getDate()};}return{dateRanges:{dateRanges:[{start:o(s),end:o(d)}]}};}
@@ -103,7 +103,7 @@ function load(){if(!TOKEN)return;
        return{domain:x.name.replace("domains/",""),verified:(x.verificationState||"").replace("VERIFICATION_STATE_",""),stats:st.stats,latest:st.latest,comp:{state:dv.state||"",reason:(dv.reason||"").replace(/_/g," ")}};});}));});
  }).then(function(rows){DATA=rows;ls("pmw_cache",JSON.stringify({ts:Date.now(),rows:rows}));render();checkAlerts();$("status").textContent=rows.length+" domaines · "+new Date().toLocaleTimeString();$("empty").style.display=rows.length?"none":"block";$("diag").style.display="none";})
  .catch(function(e){toast("⚠ "+e.message);$("status").textContent="erreur";
-  showDiag("<b>⚠ "+esc(e.message)+"</b><br>Compte connecté : <b>"+esc(WHO||"?")+"</b><br>Scopes du token : <span style='font-family:monospace'>"+esc(SCOPES GOT||"?")+"</span><br>→ Ila l compte machi huwa li 3ndo domaines : dous 🚪 mn be3d 🔐 w khtar <b>Use another account</b>.<br>→ Ila scopes naqsin (ma kayn-ch postmaster.domain) : dous 🔐 (consent jdid).");
+  showDiag("<b>⚠ "+esc(e.message)+"</b><br>Compte connecté : <b>"+esc(WHO||"?")+"</b><br>Scopes du token : <span style='font-family:monospace'>"+esc(SCOPEGOT||"?")+"</span><br>→ Ila l compte machi huwa li 3ndo domaines : dous 🚪 mn be3d 🔐 w khtar <b>Use another account</b>.<br>→ Ila scopes naqsin (ma kayn-ch postmaster.domain) : dous 🔐 (consent jdid).");
   if(!DATA.length){var c=ls("pmw_cache");if(c){DATA=JSON.parse(c).rows;render();}}});}
 function alertsOf(){var a=[];DATA.forEach(function(d){var L=d.latest||{};
  if(L.spam!=null&&L.spam>0.001)a.push({k:d.domain+"|spam",m:d.domain+" : spam "+pct(L.spam)+" > 0.1%"});
